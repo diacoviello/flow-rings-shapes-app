@@ -14,7 +14,7 @@ from reportlab.pdfgen import canvas
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "templates"
 MM = 72 / 25.4
-TILE_W, TILE_H = 190, 250                      # printed area per letter page in mm
+TILE_W, TILE_H = 190, 250  # printed area per letter page in mm
 MARGIN_X, MARGIN_Y = (215.9 - TILE_W) / 2, 17
 
 
@@ -69,13 +69,13 @@ def write_pdf(path, name, rings):
             c.setStrokeGray(0)
             c.setLineWidth(.7)
             c.drawPath(p, fill=1, stroke=1, fillMode=0)
-            c.setLineWidth(.4)                 # cross on the balance point
+            c.setLineWidth(.4)  # cross on the balance point
             c.line((dx - 10) * MM, dy * MM, (dx + 10) * MM, dy * MM)
             c.line(dx * MM, (dy - 10) * MM, dx * MM, (dy + 10) * MM)
             c.restoreState()
             c.setFont("Helvetica", 9)
             c.drawString(MARGIN_X * MM, 8 * MM, f"{name}   row {row + 1} of {rows}, column {col + 1} of {cols}   "
-                         "Print at 100%. Trim on the dashed line and butt edges.")
+                                                "Print at 100%. Trim on the dashed line and butt edges.")
             c.setLineWidth(.8)
             c.line(MARGIN_X * MM, 272 * MM, (MARGIN_X + 100) * MM, 272 * MM)
             for q in (0, 100):

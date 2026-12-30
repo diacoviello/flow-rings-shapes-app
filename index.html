@@ -1,33 +1,76 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
+<head>
+    <meta charset="utf-8"/>
     <title>Flow ring templates</title>
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
     <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Neuton:wght@400;700&family=Outfit:wght@400;500;600;700&display=swap"
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Neuton:wght@400;700&family=Outfit:wght@400;500;600;700&display=swap"
     />
-    <link rel="stylesheet" href="css/style.css" />
-  </head>
-  <body>
-    <section class="band">
-      <div class="in top">
+    <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<section class="band">
+    <div class="in top">
         <div id="view">
-          <div class="ax"><span>← back, toward body</span><span>forward →</span></div>
-          <canvas
-            id="stage"
-            role="img"
-            aria-label="Two flat shapes spinning, one held in each hand"
-          ></canvas>
+            <div class="ax">
+                <span>← back, toward body</span>
+                <span>forward →</span>
+            </div>
+            <canvas
+                    id="stage"
+                    role="img"
+                    aria-label="Two flat shapes spinning, one held in each hand">
+            </canvas>
         </div>
         <div class="ctl">
-          <h1>Flow ring templates</h1>
+            <h1>Flow ring templates</h1>
+            <div class="btns">
+                <button id="play">Pause</button>
+                <button id="trail" aria-pressed="false">Light trails</button>
+                <button id="mir">Mirror this hand to the other</button>
+            </div>
+            <div class="tabs">
+                <button id="h0" aria-pressed="true">Pink hand</button>
+                <button id="h1" aria-pressed="false">Blue hand</button>
+            </div>
+            <div id="hand">
+                <div class="two">
+                    <div>
+                        <label for="shape">Shape</label>
+                        <select id="shape"></select>
+                    </div>
+                    <div>
+                        <span class="lb" style="margin: 0">Which face</span>
+                        <button id="flip" aria-pressed="false" style="width: 100%">Flipped over</button>
+                    </div>
+                </div>
+            </div>
+            <div class="two">
+                <div>
+                    <label for="spd">Speed:
+                        <output id="spdv"></output>
+                    </label>
+                    <input type="range" id="spd" min="2" max="60" value="9"/>
+                </div>
+                <div>
+                    <label for="opp">When both hands travel</label>
+                    <select id="opp">
+                        <option value="0">Start at the same point</option>
+                        <option value="180">Start at opposite points</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label for="ang">Step through by hand</label>
+                <input type="range" id="ang" min="0" max="720" value="22" step="0.5"/>
+            </div>
         </div>
-      </div>
-    </section>
+    </div>
+</section>
 
-    <script src="js/shapes-data.js"></script>
-    <script src="js/app.js"></script>
-  </body>
+<script src="js/shapes-data.js"></script>
+<script src="js/app.js"></script>
+</body>
 </html>
