@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Preview</title>
+<body style="display: flex; flex-wrap: wrap; font: 14px sans-serif">
+  <script src="js/shapes-data.js"></script>
+  <script>
+    for (const s of window.FLOW_SHAPES) {
+      const d = s.rings.map((r) => "M" + r.map((p) => p[0] + " " + -p[1]).join("L") + "Z").join("");
+      document.body.insertAdjacentHTML(
+        "beforeend",
+        `<figure><svg width="170" viewBox="-260 -260 520 520"><path d="${d}" fill-rule="evenodd" /></svg><figcaption>${s.name}</figcaption></figure>`,
+      );
+    }
+  </script>
+</body>

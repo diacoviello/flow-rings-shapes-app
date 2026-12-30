@@ -1,0 +1,134 @@
+"""Generate every flow ring shape.
+
+Units are mm, the pinch point is (0, 0), and y points up.
+Writes data/shapes.json (full precision, used by export.py) and
+js/shapes-data.js (rounded, used by the web page).
+
+Adding a shape: write a function that returns a shapely geometry made of
+stroked lines, then add a Shape(...) entry to SHAPES.
+"""
+import json
+import math
+from collections import namedtuple
+from pathlib import Path
+
+import numpy as np
+from shapely import affinity
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
+
+ROOT = Path(__file__).resolve().parent.parent
+
+REACH = 250          # center to the furthest edge
+BAR = 16             # default bar width
+R = REACH - BAR / 2  # centerline radius for default bars
+SHEET = 6.35         # sheet thickness used for the weight estimate (1/4 in)
+DENSITY = 1.19       # acrylic, g/cm3
+ORIGIN = (0, 0)
+rad = math.radians
+
+
+# --- drawing helpers ------------------------------------------------------- #
+
+def polar(r, a):
+    """Point at the radius 'r', angle 'a' (radians), measured clockwise from up."""
+    return r * math.sin(a), r * math.cos(a)
+
+
+def stroke(points, width=BAR):
+    return LineString(points).buffer(width / 2, quad_segs=48)
+
+
+def ring(x, y, r, width=BAR):
+    c = Point(x, y)
+    return c.buffer(r + width / 2, quad_segs=128).difference(
+        c.buffer(r - width / 2, quad_segs=128))
+
+
+def repeat(geom, n):
+    """n copies turned evenly around the center. This balances a shape."""
+    return unary_union([affinity.rotate(geom, 360 * i / n, origin=ORIGIN) for i in range(n)])
+
+
+# --- shapes ---------------------------------------------------------------- #
+
+def twin_ring():
+    return unary_union([ring(0, R / 2, R / 2), ring(0, -R / 2, R / 2)])
+
+
+# 'n' is the rotational symmetry. Shapes in the "curly" set are shown in pairs
+# with the partner turned over, and so is any shape with flip=True.
+# Pivot lists points to spin around when a shape has no openings.
+# balanced=False allows a shape whose weight is not centered on the pinch point.
+Shape = namedtuple("Shape", "id name n draw set flip balanced pivots", defaults=[None, False, True, None])
+SHAPES = [
+    Shape("twin-ring", "Twin ring", 2, twin_ring),
+]
+
+
+# --- finishing and measuring -----------------------------------------------  #
+
+def finish(g):
+    """Fillet the inside corners, more so at the pinch point, and drop tiny holes."""
+    core = g.buffer(7, quad_segs=24).buffer(-7, quad_segs=24).intersection(Point(ORIGIN).buffer(34))
+    g = g.buffer(4, quad_segs=24).buffer(-4, quad_segs=24).union(core)
+    g = g.buffer(.5).buffer(-1).buffer(.5)
+    if g.geom_type != "Polygon":
+        raise ValueError("shape is not one connected piece")
+    g = Polygon(g.exterior, [h for h in g.interiors if Polygon(h).area > 60])
+    return g.simplify(.03)
+
+
+def to_reach(g):
+    """Trims small differences so every shape reaches REACH without touching ones already there."""
+    far = max(math.hypot(x, y) for x, y in g.exterior.coords)
+    k = REACH / far
+    return g if abs(k - 1) < .01 else affinity.scale(g, k, k, origin=ORIGIN)
+
+
+def pair_open_percent(g, n, flipped):
+    """Share of the spin circle left open by a counter-spinning pair averaged over repeat."""
+    partner = affinity.scale(g, -1, 1, origin=ORIGIN) if flipped else g
+    covered = [affinity.rotate(g, a, origin=ORIGIN).union(affinity.rotate(partner, -a, origin=ORIGIN)).area
+               for a in np.linspace(0, 180 / n, 25)[:-1]]
+    return round(100 * (1 - np.mean(covered) / (math.pi * REACH ** 2)))
+
+
+def build(shape):
+    g = finish(to_reach(shape.draw()))
+    off = math.hypot(g.centroid.x, g.centroid.y)
+    if not g.is_valid or not g.contains(Point(ORIGIN)) or (shape.balanced and off > .05):
+        raise ValueError(f"{shape.id}: invalid, hollow at the pinch point, or off balance ({off:.3f} mm)")
+    x0, y0, x1, y1 = g.bounds
+    out = dict(id=shape.id, name=shape.name, n=shape.n)
+    flipped = shape.set == "curly" or shape.flip
+    if shape.set:
+        out["set"] = shape.set
+    if flipped:
+        out["flip"] = True
+    if shape.pivots:
+        out["pivots"] = shape.pivots
+    if not shape.balanced:
+        out["off"] = round(off)
+    out.update(w=round(x1 - x0), h=round(y1 - y0),
+               pairopen=pair_open_percent(g, shape.n, flipped),
+               g=round(g.area * SHEET / 1000 * DENSITY),
+               rings=[[[round(x, 2), round(y, 2)] for x, y in r.coords] for r in (g.exterior, *g.interiors)])
+    print(f"{shape.name:20} {out['w']:3} x {out['h']:3} mm  {out['g']:3} g  "
+          f"{out['pairopen']}% open as a pair  balance off by {off:.3f} mm")
+    return out
+
+
+def main():
+    shapes = [build(s) for s in SHAPES]
+    (ROOT / "data").mkdir(exist_ok=True)
+    (ROOT / "data/shapes.json").write_text(json.dumps(shapes))
+    for s in shapes:
+        s["rings"] = [[[round(x, 1), round(y, 1)] for x, y in r] for r in s["rings"]]
+    (ROOT / "js/shapes-data.js").write_text(
+        "// Generated by tools/shapes.py. Do not edit by hand.\nwindow.FLOW_SHAPES = [\n"
+        + ",\n".join(json.dumps(s, separators=(",", ":")) for s in shapes) + "\n];\n")
+
+
+if __name__ == "__main__":
+    main()
