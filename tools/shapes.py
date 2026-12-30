@@ -178,6 +178,10 @@ def seven_star():
     return star(7, 3, 12).union(repeat(spoke(inner, math.pi / 7, 10), 7))
 
 
+def twelve_star():
+    return star(12, 5, 12).union(repeat(spoke(R * math.cos(5 * math.pi / 12), 0, 12), 4))
+
+
 def rimmed_spiral(arms, twist, width=12):
     c = Point(ORIGIN)
     rim = c.buffer(REACH, quad_segs=128).difference(c.buffer(REACH - width, quad_segs=128))
@@ -215,6 +219,104 @@ def curl_cross():
     return curls(walk([(-120, 55), (60, 200), ((60, 34), 110), (34, 360)], 45), 4, False, 14)
 
 
+# Redrawn from photos of existing props.
+
+def polygon(n, r, width=BAR, turn=0):
+    """Outline of a regular polygon with one corner pointing up (plus turn, radians)."""
+    return stroke([polar(r, turn + 2 * math.pi * i / n) for i in range(n + 1)], width)
+
+
+def honeycomb():
+    """Three hexagons sharing one corner, which is the pinch point."""
+    return repeat(affinity.translate(polygon(6, R / 2), 0, R / 2), 3)
+
+
+def triangle_lattice(width=12):
+    """A triangle split into four, each with a Y from its middle to its corners."""
+    r = REACH - width / 2
+    tri = unary_union([polygon(3, r, width), polygon(3, r / 2, width, math.pi)])
+    up = repeat(spoke(r / 2, 0, width), 3)
+    outer = [affinity.translate(up, *polar(r / 2, 2 * math.pi * i / 3)) for i in range(3)]
+    return unary_union([tri, affinity.rotate(up, 180, origin=ORIGIN), *outer])
+
+
+def ring_in_ring():
+    """The small ring's top edge passes through the big ring's middle. Not balanced there."""
+    return unary_union([ring(0, 0, R), ring(0, -R / 2, R / 2)])
+
+
+def nested_cubes(width=13):
+    """Three hexagons joined at alternating corners, which reads as a cube in a cube."""
+    r = REACH - width / 2
+    link = [stroke([polar(r * a, t), polar(r * b, t)], width)
+            for a, b, t in ((0, 1 / 3, 0), (1 / 3, 2 / 3, math.pi / 3), (2 / 3, 1, 0))]
+    return unary_union([polygon(6, r * k / 3, width) for k in (1, 2, 3)] + [repeat(unary_union(link), 3)])
+
+
+def ring_lens(width=20):
+    """Two touching rings crossed by a wide lens. Each lens edge is centered on the far ring."""
+    r = REACH - width / 2
+    tip = r * math.sqrt(3) / 2
+    lens = [stroke(arc((-tip, 0), (tip, 0), s * r / 2), width) for s in (1, -1)]
+    return unary_union([ring(0, r / 2, r / 2, width), ring(0, -r / 2, r / 2, width), *lens])
+
+
+def double_nautilus():
+    """Two chambered shells joined through the pinch point."""
+    eye_y, eye_r = 135, 51
+    turn = np.array([181, 114, 74, 38, -5, -46, -84, -110, -136, -154, -168])   # degrees around the eye
+    grow = np.array([61, 83, 101, 111, 118, 125, 140, 157, 173, 181, 186])      # shell radius there
+    fit = np.polynomial.Polynomial.fit(turn, grow, 4)
+
+    def at(radius, degrees):
+        x, y = polar(radius, rad(degrees - 18))      # -18 stands the shape upright
+        return x, y + eye_y
+
+    parts = [stroke([at(fit(a), a) for a in np.linspace(172, -160, 400)], 14), ring(0, eye_y, eye_r, 13)]
+    for a in (109, 64, 19, -26, -71):                # chamber walls, bowed like a real shell
+        parts.append(stroke(arc(at(eye_r, a), at(fit(a - 24), a - 24), -14), 10))
+    parts.append(stroke([ORIGIN, (0, eye_y - eye_r)], 20))
+    g = repeat(unary_union(parts), 2)
+    # Fill the corners around the neck into one smooth web, as in the original.
+    web = g.buffer(17, quad_segs=32).buffer(-17, quad_segs=32)
+    eyes = unary_union([Point(0, s * eye_y).buffer(eye_r - 6.5, quad_segs=128) for s in (1, -1)])
+    return g.union(web.intersection(Point(ORIGIN).buffer(100, quad_segs=64))).difference(eyes)
+
+
+def sweep(start, length, turn, even=False, n=400):
+    """Smooth curve whose direction is a polynomial in distance traveled (radians, anticlockwise from right).
+
+    With even=True, only even powers are used, so the curve and its half-turn copy join seamlessly at start.
+    """
+    s = np.linspace(0, 1, n)
+    h = sum(c * s ** (k * (2 if even else 1)) for k, c in enumerate(turn))
+    ds = length / (n - 1)
+    x = np.concatenate([[0], np.cumsum((np.cos(h[1:]) + np.cos(h[:-1])) / 2 * ds)]) + start[0]
+    y = np.concatenate([[0], np.cumsum((np.sin(h[1:]) + np.sin(h[:-1])) / 2 * ds)]) + start[1]
+    return np.column_stack([x, y])
+
+
+# Double wave: numbers fitted to a hand drawing, averaged with its own half turn.
+WAVE_BLADE = sweep((-161.288, 175.029), 563.651,
+                   [3.9268, 1.3996, 9.7347, -19.9591, 17.8036, -5.9596])
+WAVE_SPINE = sweep(ORIGIN, 372.785, [3.6141, -8.6547, 19.6110, -26.5229, 12.9402], even=True)
+
+
+def double_wave(width=24):
+    """An S through the pinch point with a long blade sweeping back from each tip."""
+    return repeat(unary_union([stroke(WAVE_BLADE, width), stroke(WAVE_SPINE, width)]), 2)
+
+
+def bend_centers(*curves):
+    """center of the circle that best fits each curve with its half-turn copy."""
+    out = []
+    for c in curves:
+        a = np.column_stack([2 * c, np.ones(len(c))])
+        x, y, _ = np.linalg.lstsq(a, (c ** 2).sum(axis=1), rcond=None)[0]
+        out += [[round(x, 1), round(y, 1)], [round(-x, 1), round(-y, 1)]]
+    return out
+
+
 # 'n' is the rotational symmetry. Shapes in the "curly" set are shown in pairs
 # with the partner turned over, and so is any shape with flip=True.
 # Pivot lists points to spin around when a shape has no openings.
@@ -241,6 +343,15 @@ SHAPES = [
     Shape("rams-horn", "Ram's horn", 2, rams_horn, "curly"),
     Shape("curl-cross", "Curl cross", 4, curl_cross, "curly"),
     Shape("nautilus", "Nautilus", 2, lambda: rimmed_spiral(2, 330), "curly"),
+    Shape("honeycomb", "Honeycomb", 3, honeycomb, "photo"),
+    Shape("triangle-lattice", "Triangle lattice", 3, triangle_lattice, "photo"),
+    Shape("ring-in-ring", "Ring in ring", 1, ring_in_ring, "photo", balanced=False),
+    Shape("nested-cubes", "Nested cubes", 3, nested_cubes, "photo"),
+    Shape("ring-lens", "Ring lens", 2, ring_lens, "photo"),
+    Shape("double-nautilus", "Double nautilus", 2, double_nautilus, "photo", flip=True),
+    Shape("double-wave", "Double wave", 2, double_wave, "photo", flip=True,
+          pivots=bend_centers(WAVE_SPINE[80:], WAVE_BLADE)),
+    Shape("twelve-star", "12-point star", 12, twelve_star),
 ]
 
 
