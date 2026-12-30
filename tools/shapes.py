@@ -50,10 +50,91 @@ def repeat(geom, n):
     return unary_union([affinity.rotate(geom, 360 * i / n, origin=ORIGIN) for i in range(n)])
 
 
+def spoke(r, a, width=BAR):
+    return stroke([ORIGIN, polar(r, a)], width)
+
+
+def arc(p, q, sagitta, n=200):
+    """Circular arc from p to q that bulges sideways by sagitta."""
+    p, q = np.array(p, float), np.array(q, float)
+    chord = np.linalg.norm(q - p)
+    r = (chord ** 2 / 4 + sagitta ** 2) / (2 * abs(sagitta))
+    half = 2 * math.asin(min(1, chord / (2 * r)))
+    if abs(sagitta) > chord / 2:
+        half = 2 * math.pi - half
+    u = (q - p) / chord
+    v = np.array([-u[1], u[0]]) * np.sign(sagitta)
+    return [tuple((p + q) / 2 + u * r * math.sin(t) + v * (r * math.cos(t) - (r - abs(sagitta))))
+            for t in np.linspace(-half / 2, half / 2, n)]
+
+
 # --- shapes ---------------------------------------------------------------- #
 
 def twin_ring():
     return unary_union([ring(0, R / 2, R / 2), ring(0, -R / 2, R / 2)])
+
+
+def star(n, skip, width=BAR):
+    r = R + BAR / 2 - width / 2
+    return unary_union([stroke([polar(r, 2 * math.pi * i / n),
+                                polar(r, 2 * math.pi * (i + skip) / n)], width) for i in range(n)])
+
+
+def twin_almond():
+    return repeat(unary_union([stroke(arc(ORIGIN, (0, R), s * 62)) for s in (1, -1)]), 2)
+
+
+def double_diamond():
+    return repeat(stroke([ORIGIN, (82, R / 2), (0, R), (-82, R / 2), ORIGIN]), 2)
+
+
+def vesica():
+    return unary_union([ring(0, R - 146, 146), ring(0, 146 - R, 146), stroke([(0, -50), (0, 50)])])
+
+
+def s_ring():
+    return unary_union([ring(0, 0, R), stroke(arc(ORIGIN, (0, R), R / 2)),
+                        stroke(arc(ORIGIN, (0, -R), R / 2))])
+
+
+def trefoil():
+    return repeat(ring(0, R / 2, R / 2), 3)
+
+
+def pinwheel():
+    t = np.linspace(0, 1, 300)
+    edges = [stroke([polar(R * u, rad(75) * u - side * rad(58) * math.sin(math.pi * u) ** .9) for u in t])
+             for side in (0, 1)]
+    return repeat(unary_union(edges), 3)
+
+
+def swirl_shield():
+    v = [polar(R, 2 * math.pi * i / 3) for i in range(3)]
+    bulge = R * math.sqrt(3) * (1 - math.sqrt(3) / 2)
+    sides = [stroke(arc(v[i], v[(i + 1) % 3], bulge)) for i in range(3)]
+    return unary_union(sides + [repeat(stroke(arc(ORIGIN, v[0], 52)), 3)])
+
+
+def clover():
+    a = np.linspace(-math.pi / 4, math.pi / 4, 600)
+    return repeat(stroke([polar(R * max(0, math.cos(2 * x)) ** .62, x) for x in a]), 4)
+
+
+def astroid():
+    def power(x, p):
+        return math.copysign(abs(x) ** p, x)
+    t = np.linspace(0, 2 * math.pi, 1601)
+    edge = stroke([(R * power(math.cos(a), 2.9), R * power(math.sin(a), 2.9)) for a in t])
+    return unary_union([edge, repeat(spoke(R * math.sqrt(2) * .5 ** 1.45, rad(45)), 4)])
+
+
+def five_star():
+    return unary_union([star(5, 2), repeat(spoke(R * math.cos(rad(72)) / math.cos(rad(36)), rad(36)), 5)])
+
+
+def seven_star():
+    inner = R * math.cos(3 * math.pi / 7) / math.cos(math.pi / 7)
+    return star(7, 3, 12).union(repeat(spoke(inner, math.pi / 7, 10), 7))
 
 
 # 'n' is the rotational symmetry. Shapes in the "curly" set are shown in pairs
@@ -63,6 +144,17 @@ def twin_ring():
 Shape = namedtuple("Shape", "id name n draw set flip balanced pivots", defaults=[None, False, True, None])
 SHAPES = [
     Shape("twin-ring", "Twin ring", 2, twin_ring),
+    Shape("twin-almond", "Twin almond", 2, twin_almond),
+    Shape("double-diamond", "Double diamond", 2, double_diamond),
+    Shape("vesica", "Vesica", 2, vesica),
+    Shape("s-ring", "S ring", 2, s_ring),
+    Shape("trefoil", "Trefoil", 3, trefoil),
+    Shape("pinwheel", "Pinwheel", 3, pinwheel),
+    Shape("swirl-shield", "Swirl shield", 3, swirl_shield),
+    Shape("clover", "Clover", 4, clover),
+    Shape("astroid", "Astroid", 4, astroid),
+    Shape("five-star", "Five star", 5, five_star),
+    Shape("seven-star", "Seven star", 7, seven_star),
 ]
 
 
