@@ -68,6 +68,47 @@ def arc(p, q, sagitta, n=200):
             for t in np.linspace(-half / 2, half / 2, n)]
 
 
+def walk(segments, heading=0):
+    """Trace a curl from the center.
+
+    'segments' is a list of (radius, degrees); positive radius turns right.
+    Use (r0, r1) as the radius for a curl that tightens. Finish with
+    (r, 360) to close the end into an eye so nothing can snag.
+    """
+    x = y = 0.0
+    h = rad(heading)
+    pts = [(x, y)]
+    for radius, degrees in segments:
+        r0, r1 = radius if isinstance(radius, tuple) else (radius, radius)
+        sign = 1 if r0 > 0 else -1
+        n = max(60, int(degrees))
+        step = rad(degrees) / n
+        for i in range(n):
+            ds = (abs(r0) + (abs(r1) - abs(r0)) * (i + .5) / n) * step
+            h += sign * step / 2
+            x += ds * math.sin(h)
+            y += ds * math.cos(h)
+            h += sign * step / 2
+            pts.append((x, y))
+    return np.array(pts)
+
+
+def curls(path, n, mirror=False, width=BAR):
+    """Scale a walk() to full reach then stroke its path, optionally mirror it, repeat n times."""
+    path = path * (R / np.hypot(path[:, 0], path[:, 1]).max())
+    g = stroke(path, width)
+    if mirror:
+        g = g.union(affinity.scale(g, -1, 1, origin=ORIGIN))
+    return repeat(g, n)
+
+
+def tapered(points, width, extra=6):
+    """Stroke that is `extra` mm wider at its first point; where fingers and load are."""
+    last = len(points) - 1
+    dots = [Point(p).buffer((width + extra * (1 - i / last) ** 4) / 2, quad_segs=24)
+            for i, p in enumerate(points)]
+    return unary_union([a.union(b).convex_hull for a, b in zip(dots, dots[1:])])
+
 # --- shapes ---------------------------------------------------------------- #
 
 def twin_ring():
@@ -137,6 +178,43 @@ def seven_star():
     return star(7, 3, 12).union(repeat(spoke(inner, math.pi / 7, 10), 7))
 
 
+def rimmed_spiral(arms, twist, width=12):
+    c = Point(ORIGIN)
+    rim = c.buffer(REACH, quad_segs=128).difference(c.buffer(REACH - width, quad_segs=128))
+    path = [polar((REACH - width / 2) * t, rad(twist) * t) for t in np.linspace(0, 1, 300)]
+    return unary_union([rim, repeat(tapered(path, width), arms)])
+
+
+def looped_knot(n=3, depth=.72, width=13):
+    a = np.linspace(0, 2 * math.pi, 3000)
+    p = np.array([(math.sin(t) + depth * math.sin((n + 1) * t),
+                   math.cos(t) + depth * math.cos((n + 1) * t)) for t in a])
+    reach = REACH - width / 2
+    p *= reach / np.hypot(p[:, 0], p[:, 1]).max()
+    arm = spoke(reach * (1 - depth) / (1 + depth) - 3, math.pi / n, 14)
+    return stroke(p, width).union(repeat(arm, n))
+
+
+def fiddlehead():
+    return curls(walk([(-150, 50), (95, 150), ((95, 42), 150), (42, 360)], 20), 3)
+
+
+def heart_scroll():
+    return curls(walk([(-260, 32), (64, 185), ((64, 27), 75), (27, 360)], 36), 3, True, 13)
+
+
+def s_scroll():
+    return curls(walk([(130, 110), ((130, 48), 200), (48, 360)], -50), 2)
+
+
+def rams_horn():
+    return curls(walk([(-300, 24), (72, 200), ((72, 34), 130), (34, 360)], 24), 2, True, 14)
+
+
+def curl_cross():
+    return curls(walk([(-120, 55), (60, 200), ((60, 34), 110), (34, 360)], 45), 4, False, 14)
+
+
 # 'n' is the rotational symmetry. Shapes in the "curly" set are shown in pairs
 # with the partner turned over, and so is any shape with flip=True.
 # Pivot lists points to spin around when a shape has no openings.
@@ -155,6 +233,14 @@ SHAPES = [
     Shape("astroid", "Astroid", 4, astroid),
     Shape("five-star", "Five star", 5, five_star),
     Shape("seven-star", "Seven star", 7, seven_star),
+    Shape("vortex-ring", "Vortex ring", 3, lambda: rimmed_spiral(3, 200), "curly"),
+    Shape("fiddlehead", "Fiddlehead", 3, fiddlehead, "curly"),
+    Shape("heart-scroll", "Heart scroll", 3, heart_scroll, "curly"),
+    Shape("looped-knot", "Looped knot", 3, looped_knot, "curly"),
+    Shape("s-scroll", "S scroll", 2, s_scroll, "curly"),
+    Shape("rams-horn", "Ram's horn", 2, rams_horn, "curly"),
+    Shape("curl-cross", "Curl cross", 4, curl_cross, "curly"),
+    Shape("nautilus", "Nautilus", 2, lambda: rimmed_spiral(2, 330), "curly"),
 ]
 
 
