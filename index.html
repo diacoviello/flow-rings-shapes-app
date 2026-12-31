@@ -32,6 +32,15 @@
             facing right: right is forward, left is back toward the body. Spin directions are as you see them
             here.
         </p>
+        <div>
+            <span class="lb">Start from a move</span>
+            <div class="btns" id="moves">
+                <button data-m="center">Centered</button>
+                <button data-m="side">One ahead</button>
+                <button data-m="iso">Isolation</button>
+                <button data-m="orbit">Orbit</button>
+            </div>
+        </div>
         <div class="btns">
             <button id="play">Pause</button>
             <button id="trail" aria-pressed="false">Light trails</button>
@@ -50,6 +59,25 @@
                 <div>
                     <span class="lb" style="margin: 0">Which face</span>
                     <button id="flip" aria-pressed="false" style="width: 100%">Flipped over</button>
+                </div>
+            </div>
+            <div>
+                <span class="lb">Rotate around this point: tap the shape to set it</span>
+                <div class="piv">
+                    <svg
+                            id="pick"
+                            viewBox="-265 -265 530 530"
+                            role="img"
+                            aria-label="Pivot picker. Use the buttons beside it to set the pivot from the keyboard."
+                    ></svg>
+                    <div>
+                        <div class="btns">
+                            <button id="pc">Center</button>
+                            <button id="po">Next opening</button>
+                            <button id="pt">Next tip</button>
+                        </div>
+                        <p id="pivsay"></p>
+                    </div>
                 </div>
             </div>
             <div>

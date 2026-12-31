@@ -38,6 +38,74 @@ const KEY = "flow-rings-hands-xy",
     press = (e, v) => e.setAttribute("aria-pressed", !!v),
     cv = $("stage"),
     g = cv.getContext("2d");
+
+/* natural pivots: openings (rings, loops, eyes) and outer tips, in shape millimeters with y up */
+function opening(q) {
+    let area = 0,
+        x = 0,
+        y = 0,
+        edge = 0;
+    for (let i = 0; i < q.length - 1; i++) {
+        const [x0, y0] = q[i],
+            [x1, y1] = q[i + 1],
+            c = x0 * y1 - x1 * y0;
+        area += c;
+        x += (x0 + x1) * c;
+        y += (y0 + y1) * c;
+        edge += Math.hypot(x1 - x0, y1 - y0);
+    }
+    x /= 3 * area;
+    y /= 3 * area;
+    area = Math.abs(area / 2);
+    return {area, at: [x, y], far: Math.hypot(x, y), round: (4 * Math.PI * area) / edge ** 2};
+}
+
+function openings(s) {
+    // Openings the same distance out are repeats of one another. Offer the roundest first, then the largest.
+    const holes = s.rings
+        .slice(1)
+        .map(opening)
+        .filter((h) => h.area > 600 && h.far > 5);
+    const kinds = [];
+    for (const h of holes) if (!kinds.some((k) => Math.abs(k.far - h.far) < 4)) kinds.push(h);
+    kinds.sort((a, b) => b.area - a.area);
+    if (!kinds.length) return [];
+    // Skip openings hugging the pinch point: turning around those barely differs from a plain spin.
+    const away = kinds.filter((k) => k.far > 60);
+    const best = (away.length ? away : kinds).reduce((a, b) => (b.round > a.round + 0.01 ? b : a));
+    return [best, ...kinds.filter((k) => k != best)].slice(0, 3).flatMap((k) =>
+        holes
+            .filter((h) => Math.abs(h.far - k.far) < 4)
+            .map((h) => h.at)
+            .sort((a, b) => a[1] - b[1]),
+    );
+}
+
+function pivots(s) {
+    s.op = s.pivots || openings(s);
+    let m = [0, 0],
+        lo = 999;
+    for (const q of s.rings[0]) {
+        const d = Math.hypot(...q);
+        lo = Math.min(lo, d);
+        if (d > Math.hypot(...m) + 0.05) m = q;
+    }
+    if (lo > 244) m = [0, 250];
+    const d = Math.hypot(...m),
+        k = (d - 8) / d;
+    s.tip = [...Array(s.n)].map((_, i) => {
+        const a = (2 * Math.PI * i) / s.n;
+        return [
+            k * (m[0] * Math.cos(a) - m[1] * Math.sin(a)),
+            k * (m[0] * Math.sin(a) + m[1] * Math.cos(a)),
+        ];
+    });
+    // Nothing enclosed to turn around: use a point halfway out instead.
+    if (!s.op.length) s.op = s.tip.map((q) => q.map((v) => v / 2));
+}
+
+S.forEach(pivots);
+
 const pr = (h) => Math.hypot(h.px, h.py),
     setP = (h, q) => {
         h.px = q[0];
@@ -56,6 +124,15 @@ function at(i, u) {
         r = h.path ? h.rad : 0;
     return {x: h.x + r * Math.sin(q), y: -(h.y + r * Math.cos(q)), a: h.dir * u};
 }
+
+/* the pinch point (balance center) on stage, given where the pivot is */
+function ctr(h, o) {
+    const a = (o.a * Math.PI) / 180,
+        x = h.flip ? h.px : -h.px,
+        y = h.py;
+    return [o.x + x * Math.cos(a) - y * Math.sin(a), o.y + x * Math.sin(a) + y * Math.cos(a)];
+}
+
 
 function need() {
     return Math.max(
@@ -94,6 +171,18 @@ function draw() {
     g.moveTo(0, -fit);
     g.lineTo(0, fit);
     g.stroke();
+    // Step 11: dashed circle when a hand is traveling
+    H.forEach((h, i) => {
+        if (h.path) {
+            g.strokeStyle = col[i];
+            g.globalAlpha = 0.6;
+            g.setLineDash([9, 7]);
+            g.beginPath();
+            g.arc(h.x, -h.y, h.rad, 0, 7);
+            g.stroke();
+            g.setLineDash([]);
+        }
+    });
     g.globalCompositeOperation = dark ? "lighter" : "multiply";
     const tr = on("trail") ? 7 : 0;
     for (const i of [1, 0])
@@ -116,6 +205,23 @@ function draw() {
         const o = at(i, t),
             h = H[i];
         base();
+        // Step 13: the path your hand has to follow
+        if (pr(h) > 1) {
+            const c = ctr(h, o);
+            g.strokeStyle = cs.color;
+            g.lineWidth = (1.5 * px) / k;
+            g.globalAlpha = 0.55;
+            g.setLineDash([3, 7]);
+            g.beginPath();
+            g.arc(o.x, o.y, pr(h), 0, 7);
+            g.stroke();
+            g.setLineDash([]);
+            g.globalAlpha = 1;
+            g.fillStyle = cs.color;
+            g.beginPath();
+            g.arc(c[0], c[1], (5 * px) / k, 0, 7);
+            g.fill();
+        }
         g.beginPath();
         g.arc(o.x, o.y, ((i == cur ? 8 : 6) * px) / k, 0, 7);
         g.fillStyle = cs.backgroundColor;
@@ -123,18 +229,32 @@ function draw() {
         g.lineWidth = (3 * px) / k;
         g.strokeStyle = col[i];
         g.stroke();
-        H.forEach((h, i) => {
-            if (h.path) {
-                g.strokeStyle = col[i];
-                g.globalAlpha = 0.6;
-                g.setLineDash([9, 7]);
-                g.beginPath();
-                g.arc(h.x, -h.y, h.rad, 0, 7);
-                g.stroke();
-                g.setLineDash([]);
-            }
-        });
     }
+}
+
+function pick() {
+    const h = H[cur],
+        s = by[h.id],
+        d = pr(h),
+        c = cur ? "var(--b)" : "var(--a)",
+        near = (q) => Math.hypot(q[0] - h.px, q[1] - h.py) < 1;
+    $("pick").innerHTML =
+        `<g transform="scale(${h.flip ? -1 : 1} 1)"><path d="${s.d}" fill="${c}" fill-rule="evenodd"/>${[
+            [0, 0],
+            ...s.op,
+            ...s.tip,
+        ]
+            .filter((q) => !near(q))
+            .map((q) => `<circle class="s" cx="${q[0]}" cy="${-q[1]}" r="9"/>`)
+            .join("")}<circle class="on" cx="${h.px}" cy="${-h.py}" r="16"/></g>`;
+    $("po").textContent = s.pivots ? "Next bend" : "Next opening";
+    $("pathl").textContent = d > 1 ? "Carry the pivot in a circle too" : "Hand travels in a circle";
+    $("pivsay").textContent =
+        d > 1
+            ? `${Math.round(d)} mm from center. To do it for real, keep pinching the center (small dot) and carry your hand around the dotted circle once per spin.`
+            : s.off
+                ? `Spinning around the pinch point. The weight sits ${s.off} mm away from it, so it will pull to one side as it turns.`
+                : "Spinning around the pinch point. Your hand stays put.";
 }
 
 const mm = (v, p, n) => (v ? Math.abs(v) + " mm " + (v > 0 ? p : n) : "center");
@@ -157,6 +277,7 @@ function sync() {
     $("pathbox").className = "two" + (h.path ? "" : " off");
     $("rad").disabled = $("rate").disabled = !h.path;
     $("opp").disabled = !(H[0].path && H[1].path);
+    pick();
     $("spdv").textContent = $("spd").value + " spins a minute";
     draw();
 }
@@ -166,6 +287,34 @@ const chg = (f) => {
     mode = "";
     f();
     sync();
+};
+
+const M = {
+    center: () =>
+        H.forEach((h, i) => Object.assign(h, {x: 0, y: 0, path: 0, dir: i ? -1 : 1, px: 0, py: 0})),
+    side: () =>
+        H.forEach((h, i) =>
+            Object.assign(h, {x: i ? 170 : -170, y: 0, path: 0, dir: i ? -1 : 1, px: 0, py: 0}),
+        ),
+    orbit: () => {
+        $("opp").value = 180;
+        H.forEach((h, i) =>
+            Object.assign(h, {x: 0, y: 0, path: 1, rad: 150, rate: 1, dir: -1, px: 0, py: 0}),
+        );
+    },
+    iso: () =>
+        H.forEach((h, i) => {
+            Object.assign(h, {x: 0, y: 0, path: 0, dir: i ? -1 : 1});
+            setP(h, by[h.id].op[0]);
+        }),
+};
+$("moves").onclick = (e) => {
+    const m = e.target.dataset.m;
+    if (m) {
+        M[m]();
+        mode = m;
+        sync();
+    }
 };
 
 for (const i of [0, 1])
@@ -220,6 +369,34 @@ $("ang").oninput = () => {
     pl(false);
     t = +$("ang").value;
     draw();
+};
+
+/* pivot picker */
+const cyc = (k) => () =>
+    chg(() => {
+        const h = H[cur],
+            L = by[h.id][k],
+            i = L.findIndex((q) => Math.hypot(q[0] - h.px, q[1] - h.py) < 1);
+        setP(h, L[(i + 1) % L.length]);
+    });
+$("pc").onclick = () => chg(() => setP(H[cur], [0, 0]));
+$("po").onclick = cyc("op");
+$("pt").onclick = cyc("tip");
+const place = (e) => {
+    const b = $("pick").getBoundingClientRect(),
+        k = 530 / b.width,
+        h = H[cur],
+        s = by[h.id];
+    let q = [((e.clientX - b.left) * k - 265) * (h.flip ? -1 : 1), 265 - (e.clientY - b.top) * k];
+    const n = [[0, 0], ...s.op, ...s.tip]
+        .map((c) => [Math.hypot(c[0] - q[0], c[1] - q[1]), c])
+        .sort((a, b) => a[0] - b[0])[0];
+    if (n[0] < 12 * k) q = n[1];
+    chg(() => setP(h, q));
+};
+$("pick").onclick = place;
+$("pick").onpointermove = (e) => {
+    if (e.pointerType == "mouse" && e.buttons & 1) place(e);
 };
 
 /* drag a hand */
