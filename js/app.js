@@ -11,8 +11,8 @@ S.forEach(outline);
 
 function shapeMenu() {
     const menu = $("shape"),
-        mineToo = S.filter((s) => s.set === "own");
-    menu.innerHTML = S.filter((s) => s.set !== "own")
+        mineToo = S.filter((s) => s.set == "own");
+    menu.innerHTML = S.filter((s) => s.set != "own")
         .map((s) => `<option value="${s.id}">${s.name}</option>`)
         .join("");
     if (!mineToo.length) return;
@@ -23,24 +23,31 @@ function shapeMenu() {
 }
 
 shapeMenu();
-
 const base = () => [
     {id: "fiddlehead", flip: false, dir: 1, x: 0, y: 0, path: 0, rad: 120, rate: 1, px: 0, py: 0},
     {id: "vortex-ring", flip: true, dir: -1, x: 0, y: 0, path: 0, rad: 120, rate: 1, px: 0, py: 0},
 ];
-
 let H = base(),
     cur = 0,
     t = 22,
     last = 0,
     run = !matchMedia("(prefers-reduced-motion:reduce)").matches,
     fit = 0;
-const on = (i) => $(i).getAttribute("aria-pressed") === "true",
+const KEY = "flow-rings-hands-xy",
+    on = (i) => $(i).getAttribute("aria-pressed") == "true",
+    press = (e, v) => e.setAttribute("aria-pressed", !!v),
     cv = $("stage"),
-    play = $("play"),
     g = cv.getContext("2d");
-
-const pr = (h) => Math.hypot(h.px, h.py);
+const pr = (h) => Math.hypot(h.px, h.py),
+    setP = (h, q) => {
+        h.px = q[0];
+        h.py = q[1];
+    },
+    setS = (h, id) => {
+        if (h.id == id) return;
+        h.id = id;
+        setP(h, pr(h) > 1 ? by[id].op[0] : [0, 0]);
+    };
 
 /* where a hand is, and how far its shape has turned, at time u (degrees of spin) */
 function at(i, u) {
@@ -63,7 +70,7 @@ function draw() {
     const w = cv.clientWidth,
         px = Math.min(devicePixelRatio || 1, 2);
     if (!w) return;
-    if (cv.width !== Math.round(w * px)) cv.width = cv.height = Math.round(w * px);
+    if (cv.width != Math.round(w * px)) cv.width = cv.height = Math.round(w * px);
     const n = need();
     fit = fit && run ? fit + (n - fit) * 0.15 : n;
     const k = scale(),
@@ -87,17 +94,6 @@ function draw() {
     g.moveTo(0, -fit);
     g.lineTo(0, fit);
     g.stroke();
-    H.forEach((h, i) => {
-        if (h.path) {
-            g.strokeStyle = col[i];
-            g.globalAlpha = 0.6;
-            g.setLineDash([9, 7]);
-            g.beginPath();
-            g.arc(h.x, -h.y, h.rad, 0, 7);
-            g.stroke();
-            g.setLineDash([]);
-        }
-    });
     g.globalCompositeOperation = dark ? "lighter" : "multiply";
     const tr = on("trail") ? 7 : 0;
     for (const i of [1, 0])
@@ -117,17 +113,102 @@ function draw() {
     g.globalCompositeOperation = "source-over";
     g.globalAlpha = 1;
     for (const i of [1 - cur, cur]) {
-        const o = at(i, t);
+        const o = at(i, t),
+            h = H[i];
         base();
         g.beginPath();
-        g.arc(o.x, o.y, ((i === cur ? 8 : 6) * px) / k, 0, 7);
+        g.arc(o.x, o.y, ((i == cur ? 8 : 6) * px) / k, 0, 7);
         g.fillStyle = cs.backgroundColor;
         g.fill();
         g.lineWidth = (3 * px) / k;
         g.strokeStyle = col[i];
         g.stroke();
+        H.forEach((h, i) => {
+            if (h.path) {
+                g.strokeStyle = col[i];
+                g.globalAlpha = 0.6;
+                g.setLineDash([9, 7]);
+                g.beginPath();
+                g.arc(h.x, -h.y, h.rad, 0, 7);
+                g.stroke();
+                g.setLineDash([]);
+            }
+        });
     }
 }
+
+const mm = (v, p, n) => (v ? Math.abs(v) + " mm " + (v > 0 ? p : n) : "center");
+
+function sync() {
+    const h = H[cur];
+    press($("h0"), cur == 0);
+    press($("h1"), cur == 1);
+    $("hand").className = cur ? "blue" : "";
+    $("shape").value = h.id;
+    press($("flip"), h.flip);
+    $("flip").textContent = h.flip ? "Flipped over" : "Not flipped";
+    for (const i of ["x", "y", "rad", "rate"]) $(i).value = h[i];
+    $("xo").textContent = mm(h.x, "forward", "back");
+    $("yo").textContent = mm(h.y, "up", "down");
+    $("rado").textContent = h.rad + " mm";
+    document
+        .querySelectorAll(".seg")
+        .forEach((s) => [...s.children].forEach((b) => press(b, +b.dataset.v == h[s.dataset.k])));
+    $("pathbox").className = "two" + (h.path ? "" : " off");
+    $("rad").disabled = $("rate").disabled = !h.path;
+    $("opp").disabled = !(H[0].path && H[1].path);
+    $("spdv").textContent = $("spd").value + " spins a minute";
+    draw();
+}
+
+let mode = "";
+const chg = (f) => {
+    mode = "";
+    f();
+    sync();
+};
+
+for (const i of [0, 1])
+    $("h" + i).onclick = () => {
+        cur = i;
+        sync();
+    };
+$("shape").onchange = () => {
+    const m = mode == "iso" ? mode : "";
+    setS(H[cur], $("shape").value);
+    mode = m;
+    sync();
+};
+$("flip").onclick = () => chg(() => (H[cur].flip = !H[cur].flip));
+document.querySelectorAll(".seg").forEach(
+    (s) =>
+        (s.onclick = (e) => {
+            const v = e.target.dataset.v;
+            if (v !== undefined) chg(() => (H[cur][s.dataset.k] = +v));
+        }),
+);
+for (const i of ["x", "y", "rad", "rate"])
+    $(i).oninput = () => chg(() => (H[cur][i] = +$(i).value));
+$("mir").onclick = () =>
+    chg(() => {
+        const h = H[cur],
+            o = H[1 - cur];
+        Object.assign(o, {
+            x: -h.x,
+            y: h.y,
+            ...(o.id == h.id ? {px: o.flip == h.flip ? -h.px : h.px, py: h.py} : {}),
+            rad: h.rad,
+            rate: h.rate,
+            dir: -h.dir || 0,
+            path: -h.path || 0,
+        });
+        $("opp").value = 0;
+    });
+$("opp").onchange = $("spd").oninput = sync;
+$("trail").onclick = () => {
+    press($("trail"), !on("trail"));
+    sync();
+};
 
 function pl(r) {
     run = r;
@@ -141,7 +222,6 @@ $("ang").oninput = () => {
     draw();
 };
 
-
 function tick(x) {
     if (run) {
         t = (t + Math.min(x - last, 60) * $("spd").value * 0.006) % 720;
@@ -153,5 +233,6 @@ function tick(x) {
 }
 
 pl(run);
+sync();
 new ResizeObserver(draw).observe(cv);
 requestAnimationFrame(tick);
