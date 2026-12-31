@@ -26,46 +26,47 @@
         </div>
         <div class="ctl">
             <h1>Flow ring templates</h1>
-            <div class="btns">
-                <button id="play">Pause</button>
-                <button id="trail" aria-pressed="false">Light trails</button>
-                <button id="mir">Mirror this hand to the other</button>
-            </div>
-            <div class="tabs">
-                <button id="h0" aria-pressed="true">Pink hand</button>
-                <button id="h1" aria-pressed="false">Blue hand</button>
-            </div>
-            <div id="hand">
-                <div class="two">
-                    <div>
-                        <label for="shape">Shape</label>
-                        <select id="shape"></select>
-                    </div>
-                    <div>
-                        <span class="lb" style="margin: 0">Which face</span>
-                        <button id="flip" aria-pressed="false" style="width: 100%">Flipped over</button>
-                    </div>
-                </div>
-            </div>
+        </div>
+        <div class="btns">
+            <button id="play">Pause</button>
+            <button id="trail" aria-pressed="false">Light trails</button>
+            <button id="mir">Mirror this hand to the other</button>
+        </div>
+        <div class="tabs">
+            <button id="h0" aria-pressed="true">Pink hand</button>
+            <button id="h1" aria-pressed="false">Blue hand</button>
+        </div>
+        <div id="hand">
             <div class="two">
                 <div>
-                    <label for="spd">Speed:
-                        <output id="spdv"></output>
-                    </label>
-                    <input type="range" id="spd" min="2" max="60" value="9"/>
+                    <label for="shape">Shape</label>
+                    <select id="shape"></select>
                 </div>
                 <div>
-                    <label for="opp">When both hands travel</label>
-                    <select id="opp">
-                        <option value="0">Start at the same point</option>
-                        <option value="180">Start at opposite points</option>
-                    </select>
+                    <span class="lb" style="margin: 0">Which face</span>
+                    <button id="flip" aria-pressed="false" style="width: 100%">Flipped over</button>
                 </div>
             </div>
+        </div>
+        <div class="two">
             <div>
-                <label for="ang">Step through by hand</label>
-                <input type="range" id="ang" min="0" max="720" value="22" step="0.5"/>
+                <label for="spd">
+                    Speed:
+                    <output id="spdv"></output>
+                </label>
+                <input type="range" id="spd" min="2" max="60" value="9"/>
             </div>
+            <div>
+                <label for="opp">When both hands travel</label>
+                <select id="opp">
+                    <option value="0">Start at the same point</option>
+                    <option value="180">Start at opposite points</option>
+                </select>
+            </div>
+        </div>
+        <div>
+            <label for="ang">Step through by hand</label>
+            <input type="range" id="ang" min="0" max="720" value="22" step="0.5"/>
         </div>
     </div>
 </section>
