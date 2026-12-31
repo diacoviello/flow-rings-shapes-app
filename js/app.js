@@ -222,6 +222,56 @@ $("ang").oninput = () => {
     draw();
 };
 
+/* drag a hand */
+let grab = null;
+const loc = (e) => {
+    const r = cv.getBoundingClientRect(),
+        k = (2 * fit) / r.width;
+    return [(e.clientX - r.left) * k - fit, (e.clientY - r.top) * k - fit, k];
+};
+const hit = (e) => {
+    const [x, y, k] = loc(e);
+    const d = [0, 1].map((i) => {
+            const o = at(i, t);
+            return Math.hypot(o.x - x, o.y - y) / k - (i == cur ? 4 : 0);
+        }),
+        i = d[0] < d[1] ? 0 : 1;
+    return d[i] < 34 ? i : -1;
+};
+cv.addEventListener(
+    "touchstart",
+    (e) => {
+        if (hit(e.touches[0]) >= 0) e.preventDefault();
+    },
+    {passive: false},
+);
+cv.onpointerdown = (e) => {
+    const i = hit(e);
+    if (i < 0) return;
+    cur = i;
+    const [x, y] = loc(e),
+        h = H[i];
+    grab = {x, y, hx: h.x, hy: h.y};
+    cv.setPointerCapture(e.pointerId);
+    cv.style.cursor = "grabbing";
+    sync();
+};
+cv.onpointermove = (e) => {
+    if (!grab) return;
+    const [x, y] = loc(e),
+        h = H[cur],
+        c = (v) => Math.max(-300, Math.min(300, Math.round(v / 10) * 10));
+    chg(() => {
+        h.x = c(grab.hx + x - grab.x);
+        h.y = c(grab.hy - (y - grab.y));
+    });
+};
+cv.onpointerup = cv.onpointercancel = () => {
+    grab = null;
+    cv.style.cursor = "";
+};
+
+
 function tick(x) {
     if (run) {
         t = (t + Math.min(x - last, 60) * $("spd").value * 0.006) % 720;
