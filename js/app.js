@@ -87,6 +87,17 @@ function draw() {
     g.moveTo(0, -fit);
     g.lineTo(0, fit);
     g.stroke();
+    H.forEach((h, i) => {
+        if (h.path) {
+            g.strokeStyle = col[i];
+            g.globalAlpha = 0.6;
+            g.setLineDash([9, 7]);
+            g.beginPath();
+            g.arc(h.x, -h.y, h.rad, 0, 7);
+            g.stroke();
+            g.setLineDash([]);
+        }
+    });
     g.globalCompositeOperation = dark ? "lighter" : "multiply";
     const tr = on("trail") ? 7 : 0;
     for (const i of [1, 0])
@@ -118,19 +129,18 @@ function draw() {
     }
 }
 
-
-const pl = r => {
+function pl(r) {
     run = r;
     $("play").textContent = r ? "Pause" : "Spin";
-};
+}
 
-play.onclick = () => pl(!run);
-
+$("play").onclick = () => pl(!run);
 $("ang").oninput = () => {
     pl(false);
     t = +$("ang").value;
     draw();
 };
+
 
 function tick(x) {
     if (run) {

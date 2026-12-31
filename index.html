@@ -47,6 +47,56 @@
                     <button id="flip" aria-pressed="false" style="width: 100%">Flipped over</button>
                 </div>
             </div>
+            <div>
+                <span class="lb">Spin direction</span>
+                <div class="seg" data-k="dir">
+                    <button data-v="-1" aria-label="Counterclockwise">↺ CCW</button>
+                    <button data-v="0">No spin</button>
+                    <button data-v="1" aria-label="Clockwise">↻ CW</button>
+                </div>
+            </div>
+            <div class="two">
+                <div>
+                    <label for="y">
+                        Up / down:
+                        <output id="yo"></output>
+                    </label>
+                    <input type="range" id="y" min="-300" max="300" step="10"/>
+                </div>
+                <div>
+                    <label for="x">
+                        Forward / back:
+                        <output id="xo"></output>
+                    </label>
+                    <input type="range" id="x" min="-300" max="300" step="10"/>
+                </div>
+            </div>
+            <div>
+                <span class="lb" id="pathl">Hand travels in a circle</span>
+                <div class="seg" data-k="path">
+                    <button data-v="-1" aria-label="Counterclockwise">↺ CCW</button>
+                    <button data-v="0">Stationary</button>
+                    <button data-v="1" aria-label="Clockwise">↻ CW</button>
+                </div>
+            </div>
+            <div class="two" id="pathbox">
+                <div>
+                    <label for="rad">
+                        Circle radius:
+                        <output id="rado"></output>
+                    </label>
+                    <input type="range" id="rad" min="20" max="250" step="1"/>
+                </div>
+                <div>
+                    <label for="rate">Hand circles per spin</label>
+                    <select id="rate">
+                        <option value="0.5">1 every 2 spins</option>
+                        <option value="1">1 per spin</option>
+                        <option value="2">2 per spin</option>
+                        <option value="3">3 per spin</option>
+                    </select>
+                </div>
+            </div>
         </div>
         <div class="two">
             <div>
